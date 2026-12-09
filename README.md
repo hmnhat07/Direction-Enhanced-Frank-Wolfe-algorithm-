@@ -61,6 +61,10 @@ python main.py inputs/example_4_5.py --algo 2 --set K=10 --set tau=0.8
 | `--tol`, `--max-iter`, `--gamma` | Ngưỡng dừng, số vòng lặp tối đa, hệ số hiệu chỉnh $\gamma \in (0, 2)$ |
 | `--set KEY=VALUE` | Ghi đè tham số bất kỳ, dùng nhiều lần được (áp dụng cho mọi thuật toán trong lệnh) |
 | `--clock wall` / `--clock cpu` | Đồng hồ đo thời gian: thời gian thực (mặc định) hoặc thời gian CPU (xem mục *Đo thời gian*) |
+| `--legend-k` | Chú thích hình ghi số vòng lặp, ví dụ `Algorithm 1 (k* = 256)` (hình theo thời gian ghi tổng thời gian, ví dụ `(10.678 s)`), và ngưỡng dạng $\varepsilon = 10^{-5}$ thay cho `tolerance` |
+| `--ylog` | Trục $y$ là $\log\|u_k - u^*\|$ (log tự nhiên, thang thường) như Hình 4–7 của bài báo |
+| `--title-iter "..."`, `--title-time "..."` | Tiêu đề hình theo vòng lặp / theo thời gian; dùng `{n}` (số chiều), `{m}` (số thuật toán) |
+| `--title-traj "..."` | Tiêu đề hình quỹ đạo; dùng `{algo}`, `{k}` |
 | `--no-plot` | Không vẽ đồ thị |
 | `--out` | Thư mục lưu kết quả (mặc định `out/`) |
 

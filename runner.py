@@ -174,7 +174,10 @@ def save_history_csv(res: RunResult, path: Path) -> None:
 
 
 def save_outputs(problem: VIProblem, results: list[RunResult], out_dir: Path,
-                 plot: bool) -> list[Path]:
+                 plot: bool, show_k: bool = False, ylog: bool = False,
+                 title_iter: str | None = None, title_time: str | None = None,
+                 title_traj: str | None = None) -> list[Path]:
+    """Lưu CSV và hình. title_iter = None dùng tiêu đề mặc định; chuỗi rỗng "" bỏ tiêu đề."""
     out_dir.mkdir(parents=True, exist_ok=True)
     files = []
     for res in results:
@@ -182,10 +185,12 @@ def save_outputs(problem: VIProblem, results: list[RunResult], out_dir: Path,
         save_history_csv(res, files[-1])
     if plot:
         files.append(out_dir / "error_iter.png")
-        plot_error_iterations(results, files[-1], n=problem.n)
+        kw = {} if title_iter is None else {"title": title_iter or None}
+        plot_error_iterations(results, files[-1], n=problem.n, show_k=show_k, ylog=ylog, **kw)
         files.append(out_dir / "error_time.png")
-        plot_error_time(results, files[-1])
+        plot_error_time(results, files[-1], n=problem.n, show_k=show_k, ylog=ylog,
+                        title=title_time or None)
         if problem.n == 2:
             files.append(out_dir / "trajectory.png")
-            plot_trajectory_2d(results, problem.U, problem.u_star, files[-1])
+            plot_trajectory_2d(results, problem.U, problem.u_star, files[-1], title=title_traj)
     return files

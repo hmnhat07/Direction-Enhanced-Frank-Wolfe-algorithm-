@@ -42,6 +42,16 @@ def parse_args() -> argparse.Namespace:
                     help="ghi đè tham số bất kỳ, dùng nhiều lần được: --set K=10")
     ap.add_argument("--clock", choices=["wall", "cpu"], default="wall",
                     help="đồng hồ đo thời gian: wall = thời gian thực (mặc định), cpu = thời gian CPU")
+    ap.add_argument("--legend-k", action="store_true",
+                    help="chú thích hình ghi số vòng lặp (k* = ...) và ngưỡng dạng ε = 10^-5")
+    ap.add_argument("--ylog", action="store_true",
+                    help="trục y là log||u_k − u*|| (log tự nhiên, thang thường) thay cho thang log")
+    ap.add_argument("--title-iter", metavar="TEXT",
+                    help="tiêu đề hình theo vòng lặp; dùng {n}, {m}; chuỗi rỗng để bỏ tiêu đề")
+    ap.add_argument("--title-time", metavar="TEXT",
+                    help="tiêu đề hình theo thời gian; dùng {n}, {m} (mặc định không có)")
+    ap.add_argument("--title-traj", metavar="TEXT",
+                    help="tiêu đề hình quỹ đạo; dùng {algo}, {k}")
     ap.add_argument("--no-plot", action="store_true", help="không vẽ đồ thị")
     ap.add_argument("--out", default="out", help="thư mục lưu kết quả (mặc định out/)")
     return ap.parse_args()
@@ -77,7 +87,9 @@ def main() -> int:
         return 1
     print_summary(problem, results)
     files = save_outputs(problem, results, Path(args.out) / Path(args.input).stem,
-                         not args.no_plot)
+                         not args.no_plot, show_k=args.legend_k, ylog=args.ylog,
+                         title_iter=args.title_iter, title_time=args.title_time,
+                         title_traj=args.title_traj)
     print("Đã lưu:", ", ".join(str(f) for f in files))
     return 0
 

@@ -68,6 +68,11 @@ python main.py inputs/example_4_2.py --algo 1 2 EG    # so sánh ba thuật toá
 | `--gamma` | Hệ số hiệu chỉnh, $0 < \gamma < 2$ | `--gamma 1.5` |
 | `--set KEY=VALUE` | Ghi đè tham số bất kỳ, dùng nhiều lần được | `--set K=10 --set tau=0.8` |
 | `--clock` | Đồng hồ đo thời gian: `wall` = thời gian thực (mặc định), `cpu` = thời gian CPU (xem mục *Đo thời gian* bên dưới) | `--clock cpu` |
+| `--legend-k` | Chú thích hình ghi số vòng lặp $k^*$ của từng thuật toán và ngưỡng dạng $\varepsilon = 10^{-5}$ thay cho chữ `tolerance`; hình theo thời gian ghi tổng thời gian, ví dụ `(10.678 s)` | `--legend-k` |
+| `--ylog` | Trục $y$ là $\log\|u_k - u^*\|$ (log tự nhiên, thang thường) thay cho thang log | `--ylog` |
+| `--title-iter` | Tiêu đề hình theo vòng lặp; `{n}` = số chiều, `{m}` = số thuật toán | `--title-iter "Error versus iterations \| n = {n}"` |
+| `--title-time` | Tiêu đề hình theo thời gian (mặc định không có) | `--title-time "Error versus time \| n = {n}"` |
+| `--title-traj` | Tiêu đề hình quỹ đạo; `{algo}`, `{k}` | `--title-traj "Trajectory of {algo} in Example 1 after {k} iterations"` |
 | `--no-plot` | Không vẽ đồ thị (chạy nhanh hơn) | |
 | `--out` | Thư mục lưu kết quả (mặc định `out/`) | `--out ketqua` |
 
