@@ -28,6 +28,7 @@ class RunResult:
     diagnostics: list[dict] = field(default_factory=list)
     params: dict = field(default_factory=dict)        # tham số đã gộp dùng cho lần chạy
     summary_extra: dict = field(default_factory=dict)  # thông tin riêng của thuật toán để in
+    clock: str = "wall"                                # "wall": thời gian thực; "cpu": thời gian CPU
 
     @property
     def final_error(self) -> float:

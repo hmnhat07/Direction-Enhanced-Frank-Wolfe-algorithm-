@@ -9,12 +9,15 @@ from __future__ import annotations
 import csv
 import importlib
 import re
+import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
 
 import numpy as np
 
-from plotting import plot_error, plot_trajectory_2d
+from plotting import plot_error_iterations, plot_error_time, plot_trajectory_2d
 from problem import DEFAULT_PARAMS, VIProblem
 from results import RunResult
 
@@ -81,12 +84,46 @@ def unknown_params(problem: VIProblem, overrides: dict) -> list[str]:
     return sorted(k for k in {**problem.params, **overrides} if k not in known)
 
 
-def run(problem: VIProblem, overrides: dict, algo_key: str) -> RunResult:
-    """Chạy một thuật toán trên bài toán đã cho."""
+CLOCKS = {"wall": "Thời gian (s)", "cpu": "Thời gian CPU (s)"}
+_PERF_COUNTER = time.perf_counter                  # đồng hồ gốc, giữ lại để khôi phục
+
+
+@contextmanager
+def use_clock(clock: str):
+    """Tạm thay đồng hồ đo thời gian của MỌI thuật toán trong lúc chạy.
+
+    clock = "wall": giữ nguyên time.perf_counter (thời gian thực trôi qua).
+    clock = "cpu" : thay bằng time.process_time (thời gian CPU của tiến trình).
+    Các thuật toán viết `time.perf_counter()` hoặc `from time import perf_counter` đều được thay,
+    nên không phải sửa từng file thuật toán. Đồng hồ gốc được khôi phục khi chạy xong.
+    """
+    if clock not in CLOCKS:
+        raise ValueError(f"--clock phải là một trong: {', '.join(CLOCKS)}.")
+    if clock == "wall":
+        yield
+        return
+    patched = []
+    for mod in list(sys.modules.values()):            # các module đã `from time import perf_counter`
+        if getattr(mod, "perf_counter", None) is _PERF_COUNTER and mod is not time:
+            patched.append(mod)
+            mod.perf_counter = time.process_time
+    time.perf_counter = time.process_time            # các module gọi time.perf_counter()
+    try:
+        yield
+    finally:
+        time.perf_counter = _PERF_COUNTER
+        for mod in patched:
+            mod.perf_counter = _PERF_COUNTER
+
+
+def run(problem: VIProblem, overrides: dict, algo_key: str, clock: str = "wall") -> RunResult:
+    """Chạy một thuật toán trên bài toán đã cho, đo thời gian bằng đồng hồ `clock`."""
     algo = load_algorithm(algo_key)
     params = merge_params(problem, algo, overrides)
-    result = algo.solve(problem, **params)
+    with use_clock(clock):
+        result = algo.solve(problem, **params)
     result.params = params
+    result.clock = clock
     return result
 
 
@@ -103,7 +140,7 @@ def print_summary(problem: VIProblem, results: list[RunResult]) -> None:
         print(f"[{res.algorithm}]  {shown}")
         print(f"Lý do dừng     : {res.stop_reason}")
         print(f"Số vòng lặp    : {res.n_iter}")
-        print(f"Thời gian (s)  : {res.total_time:.6f}")
+        print(f"{CLOCKS[res.clock]:<15}: {res.total_time:.6f}")
         print(f"Sai số cuối    : {res.final_error:.4e}   [{res.error_label}]")
         for key, val in res.summary_extra.items():
             print(f"{key:<15}: {val}")
@@ -111,9 +148,10 @@ def print_summary(problem: VIProblem, results: list[RunResult]) -> None:
             print(f"Nghiệm tìm được: {np.array2string(res.x_final, precision=6)}")
     if len(results) > 1:
         print("=" * 60)
-        print(f"{'Thuật toán':<14}{'Số vòng lặp':>12}{'Thời gian (s)':>15}{'Sai số cuối':>14}")
+        time_head = CLOCKS[results[0].clock]
+        print(f"{'Thuật toán':<14}{'Số vòng lặp':>12}{time_head:>19}{'Sai số cuối':>14}")
         for res in results:
-            print(f"{res.algorithm:<14}{res.n_iter:>12}{res.total_time:>15.6f}"
+            print(f"{res.algorithm:<14}{res.n_iter:>12}{res.total_time:>19.6f}"
                   f"{res.final_error:>14.4e}")
 
 
@@ -142,16 +180,12 @@ def save_outputs(problem: VIProblem, results: list[RunResult], out_dir: Path,
     for res in results:
         files.append(out_dir / f"history_{_slug(res.algorithm)}.csv")
         save_history_csv(res, files[-1])
-    if plot and results:
-        error_path = out_dir / "error.png"
-        plot_error(results, error_path)
-        for name in ("error_iteration.png", "error_time.png", "error.png"):
-            path = out_dir / name
-            if path.is_file():
-                files.append(path)
+    if plot:
+        files.append(out_dir / "error_iter.png")
+        plot_error_iterations(results, files[-1], n=problem.n)
+        files.append(out_dir / "error_time.png")
+        plot_error_time(results, files[-1])
         if problem.n == 2:
-            trajectory_path = out_dir / "trajectory.png"
-            plot_trajectory_2d(results, problem.U, problem.u_star, trajectory_path)
-            if trajectory_path.is_file():
-                files.append(trajectory_path)
+            files.append(out_dir / "trajectory.png")
+            plot_trajectory_2d(results, problem.U, problem.u_star, files[-1])
     return files

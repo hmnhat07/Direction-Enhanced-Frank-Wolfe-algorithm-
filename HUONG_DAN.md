@@ -67,6 +67,7 @@ python main.py inputs/example_4_2.py --algo 1 2 EG    # so sánh ba thuật toá
 | `--max-iter` | Số vòng lặp tối đa | `--max-iter 50000` |
 | `--gamma` | Hệ số hiệu chỉnh, $0 < \gamma < 2$ | `--gamma 1.5` |
 | `--set KEY=VALUE` | Ghi đè tham số bất kỳ, dùng nhiều lần được | `--set K=10 --set tau=0.8` |
+| `--clock` | Đồng hồ đo thời gian: `wall` = thời gian thực (mặc định), `cpu` = thời gian CPU (xem mục *Đo thời gian* bên dưới) | `--clock cpu` |
 | `--no-plot` | Không vẽ đồ thị (chạy nhanh hơn) | |
 | `--out` | Thư mục lưu kết quả (mặc định `out/`) | `--out ketqua` |
 
@@ -151,11 +152,46 @@ Khi chạy nhiều thuật toán, cuối cùng có bảng so sánh.
 
 | File | Nội dung |
 |---|---|
-| `error.png` | Sai số theo vòng lặp (trái) và theo thời gian (phải), trục $y$ dạng log |
+| `error_iter.png` | Sai số theo vòng lặp, trục $y$ dạng log; tiêu đề "Comparison of … algorithms \| n=…" lấy $n$ từ file input |
+| `error_time.png` | Sai số theo thời gian, trục $y$ dạng log; trục hoành ghi "Time (s)" (`--clock wall`) hoặc "CPU time (s)" (`--clock cpu`) |
 | `trajectory.png` | Quỹ đạo các điểm lặp (chỉ có khi $n = 2$) |
 | `history_<thuật toán>.csv` | Lịch sử từng vòng: sai số, thời gian, $d_k$, $\hat\theta_k$, $\delta_k$, … |
 
 File CSV mở được bằng Excel để xem chi tiết từng vòng lặp.
+
+> **Thay đổi so với phiên bản cũ:** hình kép `error.png` (hai ô trái/phải) được tách thành hai
+> hình đơn `error_iter.png` và `error_time.png`, mỗi hình có đường ngưỡng `tolerance`, lưu ở
+> 300 dpi. Hình `trajectory.png` và các file CSV giữ nguyên. Nếu thư mục `out/` còn `error.png`
+> cũ thì đó là kết quả của lần chạy trước, có thể xóa.
+
+### Đo thời gian
+
+Có hai cách đo, chọn bằng `--clock`:
+
+| Tùy chọn | Hàm Python | Ghi chú |
+|---|---|---|
+| `--clock wall` (mặc định) | `time.perf_counter` | Thời gian thực trôi qua, độ phân giải dưới micro giây |
+| `--clock cpu` | `time.process_time` | Thời gian CPU của tiến trình |
+
+**Lưu ý trên Windows:** `time.process_time` chỉ nhích theo nấc $\tfrac{1}{64}\,\text{s} \approx 15{,}6\,\text{ms}$.
+Mỗi vòng lặp chỉ mất vài phần trăm mili giây, nên với `--clock cpu` hình theo thời gian bị
+dạng bậc thang: các vòng chạy trước nấc đầu tiên đều bị ghi thời gian bằng $0$, và các đoạn nằm
+ngang chỉ là đồng hồ chưa nhích, không phải thuật toán dừng lại. Hơn nữa, khi NumPy chạy nhiều
+luồng, thời gian CPU có thể lớn hơn thời gian thực.
+
+Vì vậy trên Windows nên đo bằng `--clock wall` và cho NumPy chạy **một luồng** để thời gian thực
+xấp xỉ thời gian CPU. Trong terminal PowerShell của VS Code, chạy lần lượt:
+
+```powershell
+$env:OMP_NUM_THREADS=1
+$env:OPENBLAS_NUM_THREADS=1
+$env:MKL_NUM_THREADS=1
+python main.py inputs/example_4_2.py --algo 1 Konnov EG --clock wall
+```
+
+Ba lệnh `$env:` chỉ có hiệu lực trong cửa sổ terminal hiện tại; mở terminal mới thì gõ lại.
+Thời gian mỗi lần chạy dao động vài phần trăm, nên khi lấy số cho bảng hãy chạy khoảng 3 lần
+rồi lấy trung bình (thêm `--no-plot` nếu chỉ cần số).
 
 ---
 
@@ -238,6 +274,8 @@ rồi chạy bằng `--algo X`. Không cần sửa file nào khác.
 | Lý do dừng là "đạt max_iter" | Chưa hội tụ: tăng `--max-iter` hoặc nới `--tol` |
 | `Biến u0: điểm xuất phát không nằm trong U` | Chọn lại `u0` thỏa ràng buộc của `U` |
 | Chạy quá lâu | Giảm `n` trong file input, thêm `--no-plot`, hoặc nới `--tol` |
+| Hình `error_time.png` dạng bậc thang, có đường dồn hết về $t = 0$ | Đang dùng `--clock cpu` trên Windows; chuyển sang `--clock wall` với NumPy một luồng (xem mục *Đo thời gian*) |
+| Không thấy `error.png` | Bản mới đã tách thành `error_iter.png` và `error_time.png` |
 | `Extragradient: α = ... không thỏa 0 < α < 1/L` | Giảm `alpha` (bằng `--set alpha=...`) |
 | `[Cảnh báo] u_star có vẻ KHÔNG phải nghiệm` | `u_star` khai báo sai; sửa lại hoặc đặt `u_star = None` |
 | `[Cảnh báo] Tham số ... không được thuật toán nào sử dụng` | Gõ sai tên tham số (chú ý chữ hoa/thường: `K`, không phải `k`) |

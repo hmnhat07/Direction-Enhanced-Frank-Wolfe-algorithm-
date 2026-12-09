@@ -40,6 +40,8 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--gamma", type=float, help="ghi đè gamma, 0 < gamma < 2")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="ghi đè tham số bất kỳ, dùng nhiều lần được: --set K=10")
+    ap.add_argument("--clock", choices=["wall", "cpu"], default="wall",
+                    help="đồng hồ đo thời gian: wall = thời gian thực (mặc định), cpu = thời gian CPU")
     ap.add_argument("--no-plot", action="store_true", help="không vẽ đồ thị")
     ap.add_argument("--out", default="out", help="thư mục lưu kết quả (mặc định out/)")
     return ap.parse_args()
@@ -69,7 +71,7 @@ def main() -> int:
         for name in unknown_params(problem, overrides):
             print(f"[Cảnh báo] Tham số `{name}` không được thuật toán nào sử dụng và sẽ bị bỏ qua "
                   "(gõ sai tên? lưu ý chữ hoa/thường, ví dụ K chứ không phải k).", file=sys.stderr)
-        results = [run(problem, overrides, key) for key in algo_keys]
+        results = [run(problem, overrides, key, clock=args.clock) for key in algo_keys]
     except (InputError, AlgorithmNotFound, ValueError) as exc:
         print(f"[Lỗi] {exc}", file=sys.stderr)
         return 1
