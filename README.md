@@ -7,7 +7,7 @@ Cài đặt lại bằng Python các thuật toán và thực nghiệm số củ
 > Numerical Simulation **163** (2026) 110854.
 
 kèm các thuật toán dùng để so sánh trong bài (Konnov 2001, Extragradient, Yan et al. 2025)
-và một biến thể mở rộng (Algorithm 2 Boosted).
+và hai biến thể mở rộng (Algorithm 3 và BR-FW+).
 
 ## Bài toán
 
@@ -26,8 +26,9 @@ hoặc đơn hình.
 |---|---|---|---|
 | `1` | `algorithm1.py` | Algorithm 1 — Single-Direction Frank–Wolfe | Hai et al. (2026) |
 | `2` | `algorithm2.py` | Algorithm 2 — Direction-Enhanced Frank–Wolfe | Hai et al. (2026) |
-| `2B` | `algorithm2B.py` | Algorithm 2 Boosted — Algorithm 2 với tìm bước thích nghi | Mở rộng, không có trong bài báo |
 | `3` | `algorithm3.py` | Algorithm 3 — Algorithm 2 với bước dài theo độ sâu lát cắt (giữ chứng minh hội tụ) | Mở rộng, không có trong bài báo |
+| `BRFW` | `algorithmBRFW.py` | BR-FW+ — Frank–Wolfe giới hạn quả cầu khi zigzag, bước dài với Lipschitz cục bộ (tham số `tau`, `kappa`, `sigma`, `adaptive_L`) | Mở rộng, không có trong bài báo |
+| `Yan31r15` | `algorithmYan31r15.py` | Yan Algorithm 3.1 với $\rho_k = 1/(15k+5)$, dùng cho Ví dụ 4.5 | Yan et al. (2025) |
 | `Konnov` | `algorithmKonnov.py` | Method 1.5, CR method với bài toán phụ kiểu Frank–Wolfe | Konnov (2001) |
 | `EG` | `algorithmEG.py` | Extragradient | Korpelevich (1976) |
 | `FBF` | `algorithmFBF.py` | Forward–backward–forward (Tseng), bước cố định | Tseng (2000) |
@@ -49,7 +50,7 @@ python -m pytest -q          # kết quả đúng: tất cả các bài kiểm t
 
 ```bash
 python main.py inputs/example_4_1.py                       # Algorithm 1 (mặc định)
-python main.py inputs/example_4_1.py --algo 1 2 2B         # so sánh nhiều thuật toán
+python main.py inputs/example_4_1.py --algo 1 2 BRFW       # so sánh nhiều thuật toán
 python main.py inputs/example_4_2.py --algo 1 Konnov EG    # tái hiện Bảng 1
 python main.py inputs/example_4_4.py --algo 1 2 Yan31 Yan32  # tái hiện Bảng 3
 python main.py inputs/example_4_5.py --algo 2 --set K=10 --set tau=0.8
@@ -125,16 +126,31 @@ Trên Linux/macOS: `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 p
    chiều. Ở giai đoạn cuối, sai số tỷ lệ với $\rho_k^{1{,}1}$, $\rho_k = 1/(20k+5)$, tức là
    được quyết định bởi cú đẩy quán tính chứ không bởi bài toán.
 
-Ví dụ 4.1 và 4.5 với Algorithm 2 Boosted: 63 và 2.048 vòng lặp (Algorithm 2: 198 và 4.200).
-Mỗi vòng của Algorithm 2 Boosted có thể gọi $G$ nhiều lần hơn, nên nên so sánh cả thời gian.
+### BR-FW+ (mở rộng)
+
+Số vòng lặp với tham số mặc định (`tau = 0.9`, `kappa = 1.8`, `sigma = 0`):
+
+| Ví dụ | Algorithm 1 | Algorithm 2 | BR-FW+ |
+|---|---|---|---|
+| 4.1 | 256 | 198 | 203 |
+| 4.2 ($n = 500$) | 23 | 23 | 23 |
+| 4.3 ($n = 1000$, seed 0) | 26.280 | 17.831 | 8.762 |
+| 4.4 ($n = 1000$, seed 0) | — | 6.389 | 2.826 |
+| 4.5 ($n = 100$) | 18.058 | 4.200 | 208 |
+
+Khi hướng Frank–Wolfe lệch nhiều so với $-G(u_k)$ (cosin nhỏ hơn `tau`), BR-FW+ lấy LMO trên
+$U \cap B(u_k, r_k)$ với $r_k = \kappa\|u_k - u_{k-1}\|$, và dùng ước lượng Lipschitz cục bộ
+$L_k \in [L/2, L]$ cho bước dài. Ở Ví dụ 4.2 hướng FW không bị lệch nên BR-FW+ trùng Algorithm 1.
+Xem mục *BR-FW+* trong `HUONG_DAN.md` về phạm vi lý thuyết và tham số `sigma`.
 
 ## Script so sánh
 
 | Lệnh | Việc làm |
 |---|---|
 | `python table4.py` | Tái hiện Bảng 4 (Ví dụ 4.5, $n = 100, 200, 500$; thêm `--n 1500` cho dòng cuối, chạy khoảng 2 giờ) |
-| `python compare_2_2B.py` | So sánh Algorithm 2 và 2B trên 5 ví dụ (4.3, 4.4 chạy 3 seed) |
-| `python benchmark_alg3.py` | So sánh 2, 2B, 3: số vòng lặp, số lần gọi $G$, LMO, thời gian; thêm bộ bài có nghiệm trên biên |
+| `python compare_all.py` | So sánh Algorithm 1, 2 và BR-FW+ trên 5 ví dụ (in số vòng lặp, thời gian, sai số cuối) |
+| `python run_algorithm3.py` | Chạy riêng BR-FW+ trên 5 ví dụ |
+| `python benchmark_alg3.py` | So sánh 2, 3 và BR-FW+: số vòng lặp, số lần gọi $G$, LMO, thời gian; thêm bộ bài có nghiệm trên biên |
 
 Về Bảng 4: các dòng $n \ge 200$ trong bài báo được chạy với $\delta = 0{,}01$ (bài không ghi giá trị
 $\delta$) và báo cáo nhiều hơn đúng 51 vòng so với thời điểm đạt ngưỡng dừng; dòng $n = 500$ dùng
@@ -194,6 +210,10 @@ rồi chạy bằng `--algo X`. Không cần sửa file nào khác.
 - **Nghiệm trên biên.** Cả năm ví dụ trong bài báo có nghiệm nằm bên trong $U$. Khi nghiệm
   nằm trên biên ($G(u^*) \neq 0$), Algorithm 1 và 2 hội tụ chậm hẳn, vì bước dài
   $\theta_k^* = d_k / (2L\|p_k\|^2)$ nhỏ dần theo khoảng hở $d_k$.
+- **Phạm vi lý thuyết của BR-FW+.** Điều kiện an toàn $\omega_k \ge \tfrac12\hat\theta_k d_k$ giữ
+  nguyên bất đẳng thức Fejér (Bổ đề 3.5). Lập luận hội tụ của Định lý 3.7 chỉ áp dụng khi
+  `sigma > 0`; với `sigma = 0` (mặc định, nhanh nhất), hội tụ mới được kiểm chứng bằng thực nghiệm.
+  BR-FW+ cũng hội tụ chậm khi nghiệm nằm trên biên (3/60 bài trong `benchmark_alg3.py --part B`).
 - **$\bar\theta_k$ của Algorithm 2.** Với hướng tăng cường, $\bar\theta_k$ có thể nhỏ hơn 1;
   code tính trực tiếp nên không bị ảnh hưởng.
 - **Direction Pursuit suy biến.** Có thể không ứng viên nào làm giảm phần dư (ví dụ

@@ -6,13 +6,20 @@ Code cài đặt lại các thuật toán trong bài báo:
 > pseudomonotone variational inequalities*, Communications in Nonlinear Science and
 > Numerical Simulation 163 (2026) 110854.
 
-Có ba thuật toán:
+Các thuật toán có sẵn (chọn bằng `--algo`):
 
 | Khóa `--algo` | File | Thuật toán |
 |---|---|---|
 | `1` | `algorithm1.py` | Algorithm 1 — Single-Direction Frank–Wolfe |
 | `2` | `algorithm2.py` | Algorithm 2 — Direction-Enhanced Frank–Wolfe (có boosting) |
-| `EG` | `algorithmEG.py` | Phương pháp Extragradient (để so sánh trong Ví dụ 4.2) |
+| `3` | `algorithm3.py` | Algorithm 3 — Algorithm 2 với bước dài theo độ sâu lát cắt (mở rộng) |
+| `BRFW` | `algorithmBRFW.py` | BR-FW+ — Frank–Wolfe giới hạn quả cầu khi zigzag (mở rộng, xem mục 9) |
+| `Konnov` | `algorithmKonnov.py` | Konnov (2001), Method 1.5 (so sánh trong Ví dụ 4.2, 4.3) |
+| `EG` | `algorithmEG.py` | Phương pháp Extragradient (so sánh trong Ví dụ 4.2) |
+| `FBF` | `algorithmFBF.py` | Forward–backward–forward của Tseng |
+| `Yan31` | `algorithmYan31.py` | Yan et al. (2025), Algorithm 3.1 (so sánh trong Ví dụ 4.4) |
+| `Yan31r15` | `algorithmYan31r15.py` | Như `Yan31` nhưng $\rho_k = 1/(15k+5)$ (so sánh trong Ví dụ 4.5) |
+| `Yan32` | `algorithmYan32.py` | Yan et al. (2025), Algorithm 3.2 (so sánh trong Ví dụ 4.4, 4.5) |
 
 ---
 
@@ -90,6 +97,11 @@ giá trị mặc định của thuật toán → giá trị trong file input →
 | `tau` | 2 | `0.9` | Ngưỡng kích hoạt boosting, $0 < \tau < 1$ |
 | `align_tol` | 2 | `1e-3` | Mức cải thiện cosin tối thiểu ($\delta$ trong bài; bài không nêu giá trị) |
 | `alpha` | EG | $0{,}5/L$ | Bước của Extragradient, cần $0 < \alpha < 1/L$ |
+| `tau` | BRFW | `0.9` | Ngưỡng cosin: dùng quả cầu khi $\cos(-G(u_k), p_k) < \tau$ (chung tên với `tau` của Algorithm 2) |
+| `kappa` | BRFW | `1.8` | Bán kính quả cầu $r_k = \kappa\|u_k - u_{k-1}\|$ |
+| `sigma` | BRFW | `0` | Chỉ nhận hướng quả cầu khi $d^{\text{ball}} \ge \sigma\, d^{\text{FW}}$; `sigma > 0` để có chứng minh hội tụ |
+| `adaptive_L` | BRFW | `1` | `1`: dùng Lipschitz cục bộ $L_k \in [L/2, L]$; `0`: luôn dùng $L$ |
+| `ball_steps` | BRFW | `12` | Số bước tìm bán kính trong LMO trên $U \cap B$ |
 
 ---
 
@@ -245,11 +257,18 @@ fw_alg1/
 ├── feasible_sets.py   # Tập U: Box, ScaledSimplex (LMO, phép chiếu, bước tối đa)
 ├── algorithm1.py      # Algorithm 1
 ├── algorithm2.py      # Algorithm 2
+├── algorithm3.py      # Algorithm 3 (mở rộng)
+├── algorithmBRFW.py   # BR-FW+ (mở rộng)
 ├── algorithmEG.py     # Extragradient
+├── algorithmKonnov.py, algorithmFBF.py, algorithmYan31.py, algorithmYan31r15.py, algorithmYan32.py
+├── baseline_core/     # Lõi của các thuật toán so sánh
+├── compare_all.py     # So sánh Algorithm 1, 2, BR-FW+ trên 5 ví dụ
+├── run_algorithm1.py, run_algorithm2.py, run_algorithm3.py   # Chạy riêng từng thuật toán trên 5 ví dụ
+├── benchmark_alg3.py  # Benchmark 2, 3, BR-FW+ (kể cả bài có nghiệm trên biên)
 ├── results.py         # Cấu trúc RunResult lưu lịch sử chạy
 ├── plotting.py        # Vẽ đồ thị
 ├── inputs/            # Các file input: example_4_1 … example_4_5, TEMPLATE
-├── tests/             # Kiểm thử (pytest): test_alg1, test_alg2, test_robustness
+├── tests/             # Kiểm thử (pytest): test_alg1, test_alg2, test_alg3, test_brfw, test_robustness, ...
 └── out/               # Kết quả sinh ra khi chạy
 ```
 
@@ -301,7 +320,8 @@ nhỏ dần theo khoảng hở $d_k$ khi tiến gần nghiệm, nên tốc độ
 Trong thử nghiệm trên 240 bài ngẫu nhiên có nghiệm trên biên, phần lớn chưa đạt
 $\|u_k - u^*\| \le 10^{-7}$ sau 4.000 vòng lặp, trong khi Extragradient hội tụ ở tất cả.
 Nếu bài toán của anh rơi vào trường hợp này, hãy tăng `max_iter` và so sánh thêm với
-`--algo EG`.
+`--algo EG`. Algorithm 3 và BR-FW+ cũng chỉ cải thiện được rất ít ở trường hợp này
+(`python benchmark_alg3.py --part B`).
 
 **Hai chỗ code xử lý khác lập luận trong bài báo:**
 
@@ -313,6 +333,57 @@ Nếu bài toán của anh rơi vào trường hợp này, hãy tăng `max_iter`
    không đi được bước nào, code quay về hướng Frank–Wolfe; khi đó phần tóm tắt in thêm
    dòng "Quay về hướng FW".
 
+
+## 9. BR-FW+ (mở rộng, không có trong bài báo)
+
+**Ý tưởng.** Algorithm 1 bị zigzag khi hướng Frank–Wolfe $p_k = z_k - u_k$ lệch nhiều so với
+$-G(u_k)$: điểm $z_k$ là một đỉnh của $U$, nằm xa $u_k$. BR-FW+ đo độ lệch bằng cosin
+$$\rho_k = \frac{\langle -G(u_k),\, p_k\rangle}{\|G(u_k)\|\,\|p_k\|}.$$
+Nếu $\rho_k < \tau$, thay vì lấy $z_k$ trên cả $U$, thuật toán lấy $z_k$ trên phần giao
+$U \cap B(u_k, r_k)$ (quả cầu tâm $u_k$, bán kính $r_k = \kappa\|u_k - u_{k-1}\|$). Điểm mới gần
+$u_k$ hơn, nên hướng đi sát $-G(u_k)$ hơn và bớt zigzag.
+
+**Mỗi vòng lặp:**
+
+1. Tính hướng Frank–Wolfe $p_k$ và khoảng hở $d_k$, kiểm tra điều kiện dừng.
+2. Nếu $\rho_k < \tau$: giải LMO trên $U \cap B(u_k, r_k)$; nhận hướng mới nếu
+   $d^{\text{ball}} \ge \sigma\, d^{\text{FW}}$.
+3. Bước dài $\hat\theta_k = \min\bigl(\bar\theta_k,\ d_k / (2L_k\|p_k\|^2)\bigr)$ với $L_k \le L$ là
+   ước lượng Lipschitz cục bộ. Kiểm tra điều kiện an toàn
+   $$\omega_k = \langle G(v_k),\, u_k - v_k\rangle \ \ge\ \tfrac12\,\hat\theta_k\, d_k;$$
+   nếu sai thì tính lại với $L_k = L$ (khi đó điều kiện luôn đúng).
+4. Chiếu hiệu chỉnh giống Algorithm 1.
+
+**Phạm vi lý thuyết.**
+
+- Bất đẳng thức Fejér (Bổ đề 3.5) luôn đúng: $\|u_k - u^*\|$ không tăng.
+- Với `sigma > 0`, mọi hướng dùng đều có $d_k^{\text{used}} \ge \sigma\, d_k^{\text{FW}}$, nên
+  lập luận hội tụ của Định lý 3.7 áp dụng được.
+- Với `sigma = 0` (mặc định), hội tụ chỉ được kiểm chứng bằng thực nghiệm: bán kính $r_k \to 0$
+  có thể làm $d^{\text{ball}}$ rất nhỏ so với $d^{\text{FW}}$ (đo được tỷ số $10^{-10}$ ở Ví dụ 4.1).
+
+**Số vòng lặp trên các ví dụ của bài báo** (tham số mặc định):
+
+| Ví dụ | Algorithm 1 | Algorithm 2 | BR-FW+ | BR-FW+ với `sigma=1e-3` |
+|---|---|---|---|---|
+| 4.1 | 256 | 198 | 203 | 236 |
+| 4.2 ($n = 500$) | 23 | 23 | 23 | 23 |
+| 4.3 ($n = 1000$) | 26 280 | 17 831 | 8 762 | — |
+| 4.4 ($n = 1000$) | — | 6 389 | 2 826 | — |
+| 4.5 ($n = 100$) | 18 058 | 4 200 | 208 | 2 249 |
+
+**Lệnh chạy:**
+
+```powershell
+python main.py inputs/example_4_5.py --algo 1 2 BRFW                   # so sánh, có vẽ hình
+python main.py inputs/example_4_5.py --algo BRFW --set sigma=1e-3      # bản có chứng minh hội tụ
+python main.py inputs/example_4_5.py --algo BRFW --set kappa=1.5       # đổi bán kính
+python compare_all.py                                                  # cả 5 ví dụ, chỉ in số
+```
+
+Phần tóm tắt in thêm hai dòng: số vòng dùng quả cầu và số vòng phải tính lại bước với $L$.
+File `history_br_fw.csv` ghi từng vòng: $\rho_k$, có dùng quả cầu hay không (`ball`),
+$d_k$, $d_k^{\text{FW}}$, $L_k$, $\omega_k$, …
 
 ## Các thuật toán baseline tích hợp
 
@@ -339,5 +410,5 @@ phép tính chẩn đoán; thời gian baseline là wall time, FW/EG có quy ư�
 không dùng kết quả thời gian như benchmark chuẩn hóa. Cấu hình thí nghiệm riêng
 trong Baseline không được tự động nhập; dùng --set nếu cần tái lập chúng.
 
-Kiểm thử: python -m pytest -q (40 tests, 16 subtests passed khi tích hợp).
+Kiểm thử: `python -m pytest -q` (tất cả phải "passed"; riêng BR-FW+ có 31 bài trong `tests/test_brfw.py`).
 Phụ thuộc chạy: numpy, matplotlib; kiểm thử: pytest.
